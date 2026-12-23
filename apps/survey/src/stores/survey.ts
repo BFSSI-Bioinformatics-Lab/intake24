@@ -10,17 +10,19 @@ import type {
   MealFlag,
   MealState,
   MissingFood,
+  PortionSizeState,
   RecallFlow,
   RecipeBuilder,
   Selection,
   SessionSettings,
   SurveyFlag,
 } from '@intake24/common/surveys';
-import type { SurveyEntryResponse, SurveyUserInfoResponse } from '@intake24/common/types/http';
+import type { SurveyEntryResponse, SurveyUserInfoResponse, UserFoodData } from '@intake24/common/types/http';
 import type { Time } from '@intake24/common/util';
 import type { MealFoodIndex } from '@intake24/survey/util';
 
 import { addDays } from 'date-fns';
+import { isEqual } from 'lodash-es';
 import { defineStore } from 'pinia';
 import { v4 } from 'uuid';
 
@@ -41,11 +43,58 @@ import {
   getMealIndexRequired,
   sendGtmEvent,
 } from '@intake24/survey/util';
+import { i18n } from '@intake24/ui';
 import { useApp, useLoading } from '@intake24/ui/stores';
 
 import { foodsService, surveyService } from '../services';
 import { getOrCreatePromptStateStore, promptStores } from './prompt';
 import { useSameAsBefore } from './same-as-before';
+
+const portionSizeFlags: FoodFlag[] = ['portion-size-option-complete', 'portion-size-method-complete'];
+
+const portionSizeDisplayLabelKeys = new Set([
+  'description',
+  'label',
+  'shortLabel',
+  'inlineHowMany',
+  'inlineEstimateIn',
+]);
+
+function withoutDisplayLabels(value: unknown): unknown {
+  if (Array.isArray(value))
+    return value.map(withoutDisplayLabels);
+
+  if (value !== null && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value)
+      .filter(([key]) => !portionSizeDisplayLabelKeys.has(key))
+      .map(([key, item]) => [
+        key,
+        withoutDisplayLabels(item),
+      ]));
+  }
+
+  return value;
+}
+
+// A standard-portion answer stores a copy of the selected unit, including its display labels.
+// Only called when both foods have the same portion size methods apart from display labels.
+function withTranslatedUnitLabels(food: EncodedFood, translation: UserFoodData): PortionSizeState | null {
+  const { portionSize, portionSizeMethodIndex } = food;
+
+  if (portionSize?.method !== 'standard-portion' || !portionSize.unit || portionSizeMethodIndex === null)
+    return portionSize;
+
+  const { parameters } = translation.portionSizeMethods[portionSizeMethodIndex];
+  const unitName = portionSize.unit.name;
+  const translatedUnit = 'units' in parameters
+    ? parameters.units.find(unit => unit.name === unitName)
+    : undefined;
+
+  if (!translatedUnit)
+    throw new Error(`Food '${translation.code}' has no standard unit '${unitName}' at portion size method ${portionSizeMethodIndex}`);
+
+  return { ...portionSize, unit: translatedUnit };
+}
 
 export interface SurveyState {
   parameters: SurveyEntryResponse | null;
@@ -279,6 +328,10 @@ export const useSurvey = defineStore('survey', {
           ? await surveyService.getUserSession(surveyId)
           : undefined;
         this.loadUserSession(userSession?.sessionData);
+
+        // The recall may have been saved under another interface language
+        // @ts-expect-error - non-legacy is Ref
+        await this.switchFoodsLanguage(i18n.global.locale.value);
       }
       finally {
         loading.removeItem('loadParameters');
@@ -813,6 +866,59 @@ export const useSurvey = defineStore('survey', {
       };
 
       this.replaceFood({ foodId, food: newFood });
+    },
+
+    // Replaces each recorded food with its counterpart in the interface language, keeping the respondent's
+    // answers (portion size only if the counterpart has the same methods, ignoring display labels).
+    async switchFoodsLanguage(interfaceLanguage: string) {
+      const getEncodedFoods = (foods: FoodState[]): EncodedFood[] =>
+        foods.flatMap(food => [
+          ...(food.type === 'encoded-food'
+            ? [food]
+            : []),
+          ...getEncodedFoods(food.linkedFoods),
+        ]);
+      const getRecordedFoods = () => this.data.meals.flatMap(meal => getEncodedFoods(meal.foods));
+
+      const codes = [
+        ...new Set(getRecordedFoods().map(({ data }) => data.code)),
+      ];
+      const translations = new Map(await Promise.all(codes.map(async code =>
+        [code, await foodsService.getTranslation(this.localeId, code, interfaceLanguage)] as const)));
+
+      // The respondent may have changed the foods while the translations were loading
+      const foods = getRecordedFoods().filter(({ data }) => translations.get(data.code));
+
+      for (const food of foods) {
+        const translation = translations.get(food.data.code)!;
+
+        const samePortionSizeMethods = isEqual(
+          withoutDisplayLabels(food.data.portionSizeMethods),
+          withoutDisplayLabels(translation.portionSizeMethods),
+        );
+
+        this.replaceFood({
+          foodId: food.id,
+          food: samePortionSizeMethods
+            ? {
+                ...food,
+                data: translation,
+                portionSize: withTranslatedUnitLabels(food, translation),
+              }
+            : {
+                ...food,
+                data: translation,
+                portionSizeMethodIndex: null,
+                portionSize: null,
+                flags: food.flags.filter(flag => !portionSizeFlags.includes(flag)),
+              },
+        });
+      }
+
+      // Session saving is otherwise only wired up on the recall page, and a language switch can
+      // happen elsewhere (e.g. the profile page). Unsaved swaps would be undone on the next reload.
+      if (foods.length)
+        await this.storeUserSession();
     },
 
     updateFood(data: {

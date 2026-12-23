@@ -172,7 +172,7 @@ const http = useHttp();
 const route = useRoute();
 const router = useRouter();
 const vI18n = useLocale();
-const { i18n: { t } } = useI18n();
+const { i18n: { t, locale } } = useI18n();
 useLanguage('survey', http, vI18n);
 const auth = useAuth();
 const survey = useSurvey();
@@ -209,6 +209,13 @@ async function logout() {
 
 watch(title, () => {
   document.title = title.value;
+});
+
+watch(locale, async (language) => {
+  if (!survey.parameters)
+    return;
+
+  await survey.switchFoodsLanguage(language);
 });
 </script>
 

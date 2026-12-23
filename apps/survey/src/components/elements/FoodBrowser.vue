@@ -268,7 +268,7 @@ const emit = defineEmits([
 const goTo = useGoTo();
 
 const { foodBuilderEnabled, translatePrompt, type } = usePromptUtils(props, { emit });
-const { i18n: { t } } = useI18n();
+const { i18n: { t, locale } } = useI18n();
 
 const searchTerm = ref(props.modelValue);
 const searchRef = ref<InstanceType<typeof VTextField>>();
@@ -511,9 +511,20 @@ function categorySelected(category: CategoryHeader) {
   browseCategory(category.code, true);
 }
 
-function foodSelected(food: FoodHeader) {
+async function foodSelected(food: FoodHeader) {
+  // Searching in English finds English foods even if the interface is in another language
+  const translation = await foodsService.getTranslation(props.localeId, food.code, locale.value);
+  const selectedFood = translation
+    ? {
+        ...food,
+        id: translation.id,
+        code: translation.code,
+        name: translation.localName,
+      }
+    : food;
+
   closeInDialog();
-  emit('foodSelected', { ...food, searchTerm: searchTerm.value });
+  emit('foodSelected', { ...selectedFood, searchTerm: searchTerm.value });
 }
 
 function foodMissing() {
