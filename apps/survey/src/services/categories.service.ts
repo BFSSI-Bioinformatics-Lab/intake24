@@ -14,7 +14,6 @@ export default {
         ? `locales/${localeId}/category-contents/${code}`
         : `locales/${localeId}/category-contents`,
     );
-    // @ts-expect-error - non-legacy is Ref
     data.foods = filterFoodsByLanguage(data.foods, i18n.global.locale.value);
     return data;
   },

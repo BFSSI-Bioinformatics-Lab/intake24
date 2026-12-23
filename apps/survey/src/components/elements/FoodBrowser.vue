@@ -512,7 +512,6 @@ function categorySelected(category: CategoryHeader) {
 }
 
 async function foodSelected(food: FoodHeader) {
-  // Searching in English finds English foods even if the interface is in another language
   const translation = await foodsService.getTranslation(props.localeId, food.code, locale.value);
   const selectedFood = translation
     ? {

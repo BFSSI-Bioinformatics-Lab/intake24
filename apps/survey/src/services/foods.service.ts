@@ -25,7 +25,6 @@ export default {
     const { data } = await http.get<FoodSearchResponse>(`surveys/${surveySlug}/search`, {
       params: { description, ...options },
     });
-    // @ts-expect-error - non-legacy is Ref
     data.foods = filterFoodsByLanguage(data.foods, i18n.global.locale.value);
     return data;
   },

@@ -10,7 +10,6 @@ function getFoodLanguage(code: string): string | undefined {
   return code.match(languageSuffix)?.[1];
 }
 
-// Foods without a counterpart in the interface language stay in the list under their English name.
 export function filterFoodsByLanguage<T extends { code: string }>(foods: T[], interfaceLanguage: string): T[] {
   const language = getBaseLanguage(interfaceLanguage);
   const codes = new Set(foods.map(({ code }) => code));

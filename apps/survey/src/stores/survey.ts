@@ -76,8 +76,6 @@ function withoutDisplayLabels(value: unknown): unknown {
   return value;
 }
 
-// A standard-portion answer stores a copy of the selected unit, including its display labels.
-// Only called when both foods have the same portion size methods apart from display labels.
 function withTranslatedUnitLabels(food: EncodedFood, translation: UserFoodData): PortionSizeState | null {
   const { portionSize, portionSizeMethodIndex } = food;
 
@@ -330,7 +328,6 @@ export const useSurvey = defineStore('survey', {
         this.loadUserSession(userSession?.sessionData);
 
         // The recall may have been saved under another interface language
-        // @ts-expect-error - non-legacy is Ref
         await this.switchFoodsLanguage(i18n.global.locale.value);
       }
       finally {
@@ -868,8 +865,7 @@ export const useSurvey = defineStore('survey', {
       this.replaceFood({ foodId, food: newFood });
     },
 
-    // Replaces each recorded food with its counterpart in the interface language, keeping the respondent's
-    // answers (portion size only if the counterpart has the same methods, ignoring display labels).
+    // Replaces each recorded food with its counterpart in the interface language, keeping the respondent's answers
     async switchFoodsLanguage(interfaceLanguage: string) {
       const getEncodedFoods = (foods: FoodState[]): EncodedFood[] =>
         foods.flatMap(food => [
