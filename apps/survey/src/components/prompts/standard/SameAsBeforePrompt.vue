@@ -194,6 +194,7 @@ import { computed, onMounted, ref } from 'vue';
 
 import { usePromptUtils } from '@intake24/survey/composables';
 import { useSurvey } from '@intake24/survey/stores';
+import { getOptionLabel } from '@intake24/survey/util';
 import { useI18n } from '@intake24/ui';
 
 import { CardLayout } from '../layouts';
@@ -313,14 +314,7 @@ const customPromptAnswers = computed(() => {
         const prompt = foods.find(item => item.id === prompt_id);
         if (!prompt || typeof prompt !== 'object' || !('options' in prompt))
           return [];
-        const opts = prompt.options[locale.value];
-        if (!opts)
-          return [];
-
-        const getLabel = (v: string) => {
-          const option = opts.find(o => o.value === v);
-          return option?.shortLabel ?? option?.label ?? v;
-        };
+        const getLabel = (v: string) => getOptionLabel(prompt.options, v, locale.value);
 
         return Array.isArray(options)
           ? [
