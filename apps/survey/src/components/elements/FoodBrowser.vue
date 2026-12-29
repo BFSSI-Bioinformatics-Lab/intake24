@@ -191,11 +191,11 @@ import type { CategoryContents, CategoryHeader, FoodBuilder, FoodHeader, FoodSea
 
 import { Icon } from '@iconify/vue';
 import { watchDebounced } from '@vueuse/core';
-import { computed, nextTick, onMounted, ref, toRef } from 'vue';
+import { computed, nextTick, onMounted, ref, toRef, watch } from 'vue';
 import { useGoTo } from 'vuetify';
 import { VCard } from 'vuetify/components';
 
-import { usePromptUtils } from '@intake24/survey/composables';
+import { useFoodLanguage, usePromptUtils } from '@intake24/survey/composables';
 import { categoriesService, foodsService } from '@intake24/survey/services';
 import { sendGtmEvent } from '@intake24/survey/util';
 import { useI18n } from '@intake24/ui';
@@ -269,6 +269,7 @@ const goTo = useGoTo();
 
 const { foodBuilderEnabled, translatePrompt, type } = usePromptUtils(props, { emit });
 const { i18n: { t, locale } } = useI18n();
+const { filterFoods } = useFoodLanguage();
 
 const searchTerm = ref(props.modelValue);
 const searchRef = ref<InstanceType<typeof VTextField>>();
@@ -446,7 +447,11 @@ async function browseCategory(categoryCode: string | undefined, makeHistoryEntry
         navigationHistory.value.push('search');
     }
 
-    currentCategoryContents.value = { ...contents, header };
+    currentCategoryContents.value = {
+      ...contents,
+      foods: filterFoods(contents.foods),
+      header,
+    };
   }
   catch {
     requestInProgress.value = false;
@@ -481,6 +486,7 @@ async function search() {
           return true;
         },
       );
+      searchResults.value.foods = filterFoods(searchResults.value.foods);
       searchCount.value++;
       sendGtmEvent({
         event: 'foodSearch',
@@ -511,19 +517,9 @@ function categorySelected(category: CategoryHeader) {
   browseCategory(category.code, true);
 }
 
-async function foodSelected(food: FoodHeader) {
-  const translation = await foodsService.getTranslation(props.localeId, food.code, locale.value);
-  const selectedFood = translation
-    ? {
-        ...food,
-        id: translation.id,
-        code: translation.code,
-        name: translation.localName,
-      }
-    : food;
-
+function foodSelected(food: FoodHeader) {
   closeInDialog();
-  emit('foodSelected', { ...selectedFood, searchTerm: searchTerm.value });
+  emit('foodSelected', { ...food, searchTerm: searchTerm.value });
 }
 
 function foodMissing() {
@@ -601,6 +597,17 @@ watchDebounced(
   },
   { debounce: 500, maxWait: 2000 },
 );
+
+// The foods on offer depend on the interface language
+watch(locale, async () => {
+  foodBuilders.reset();
+
+  if (searchTerm.value)
+    await search();
+
+  if (tab.value === 'browse')
+    await browseCategory(retryCode.value, false);
+});
 </script>
 
 <style lang='scss'>

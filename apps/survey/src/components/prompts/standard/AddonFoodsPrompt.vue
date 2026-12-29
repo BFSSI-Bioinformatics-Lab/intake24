@@ -112,7 +112,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 
 import { getFoodDescription } from '@intake24/common/surveys';
 import { copy } from '@intake24/common/util';
-import { usePromptUtils } from '@intake24/survey/composables';
+import { useFoodLanguage, usePromptUtils } from '@intake24/survey/composables';
 import { categoriesService, foodsService } from '@intake24/survey/services';
 import { useI18n } from '@intake24/ui';
 
@@ -139,6 +139,7 @@ const props = defineProps({
 const emit = defineEmits(['action', 'update:modelValue']);
 
 const { translate } = useI18n();
+const { filterFoods } = useFoodLanguage();
 const { action, getMealTime, translatePrompt } = usePromptUtils(props, { emit });
 
 const promptI18n = computed(() =>
@@ -243,7 +244,7 @@ async function getAddonFoods() {
     }
     else {
       const contents = await categoriesService.contents(props.localeId, addon.code);
-      foodCodes.push(...contents.foods.map(({ code }) => code));
+      foodCodes.push(...filterFoods(contents.foods).map(({ code }) => code));
     }
 
     const foods = await Promise.all(Array.from(new Set(foodCodes), code => foodsService.getData(props.localeId, code))); ;

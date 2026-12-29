@@ -43,5 +43,12 @@ export default () => {
       'searchSortingAlgorithm',
       'searchMatchScoreWeight',
     ]);
+    expect(body.locale).toContainAllKeys([
+      'id',
+      'code',
+      'splitWords',
+      'respondentLanguageId',
+      'alternativeFoodLanguages',
+    ]);
   });
 };

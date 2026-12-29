@@ -2,6 +2,8 @@ import { enableAutoUnmount, flushPromises, shallowMount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { computed, ref } from 'vue';
 
+import { filterFoodsByLanguage } from '@intake24/survey/util/food-language';
+
 import FoodBrowser from './FoodBrowser.vue';
 
 enableAutoUnmount(afterEach);
@@ -11,6 +13,7 @@ const { sendGtmEvent, search } = vi.hoisted(() => ({
   search: vi.fn(),
 }));
 let runSearchWatcher: () => Promise<void>;
+const locale = ref('en');
 
 vi.mock('@vueuse/core', () => ({
   watchDebounced: (_source: unknown, callback: () => Promise<void>) => {
@@ -19,6 +22,12 @@ vi.mock('@vueuse/core', () => ({
 }));
 
 vi.mock('@intake24/survey/composables', () => ({
+  useFoodLanguage: () => ({
+    filterFoods: (foods: { code: string }[]) => filterFoodsByLanguage(foods, {
+      default: 'en',
+      alternatives: ['fr'],
+    }, locale.value),
+  }),
   usePromptUtils: (props: { prompt: { component: string } }) => ({
     foodBuilderEnabled: ref(false),
     translatePrompt: () => ({}),
@@ -41,6 +50,7 @@ vi.mock('@intake24/ui', () => ({
   useI18n: () => ({
     i18n: {
       t: (key: string) => key,
+      locale,
     },
   }),
 }));
@@ -126,6 +136,35 @@ describe('food browser', () => {
       search_term: 'apple',
       search_term_order: 1,
     }));
+  });
+
+  it('updates the search results when the interface language changes', async () => {
+    search.mockImplementation(async () => ({
+      foods: [
+        { code: 'SWP001' },
+        { code: 'SWP001_fr' },
+      ],
+      categories: [],
+    }));
+    const wrapper = mountBrowser();
+    await wrapper.find('input').setValue('SWP');
+    await flushPromises();
+    await runSearchWatcher();
+    await flushPromises();
+    const foundCodes = () => wrapper.findAllComponents({ name: 'CategoryContentsView' })
+      .flatMap(view => view.props('contents').foods.map((food: { code: string }) => food.code));
+
+    expect(foundCodes()).toEqual(['SWP001']);
+
+    locale.value = 'fr';
+    await flushPromises();
+    expect(foundCodes()).toEqual(['SWP001_fr']);
+
+    locale.value = 'ar';
+    await flushPromises();
+    expect(foundCodes()).toEqual(['SWP001', 'SWP001_fr']);
+
+    locale.value = 'en';
   });
 
   it('emits each scroll threshold with the prompt id without another search', async () => {

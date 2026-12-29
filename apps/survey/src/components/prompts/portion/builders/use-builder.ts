@@ -9,6 +9,7 @@ import type { UseMealUtilsProps } from '@intake24/survey/composables';
 import { computed, ref, watch } from 'vue';
 
 import { copy } from '@intake24/common/util';
+import { useFoodLanguage } from '@intake24/survey/composables';
 import { categoriesService, foodsService } from '@intake24/survey/services';
 
 type FoodBuilderPrompt = 'generic-builder-prompt' | 'recipe-builder-prompt';
@@ -25,6 +26,8 @@ export function useFoodBuilder<
   P extends FoodBuilderPrompt,
   F extends FoodBuilderState,
 >(props: UsePromptProps<P, F>, { emit }: Pick<SetupContext<'update:modelValue'[]>, 'emit'>) {
+  const { filterFoods } = useFoodLanguage();
+
   const state = ref(copy(props.modelValue)) as Ref<Pick<PromptStates, FoodBuilderPrompt>[P]>;
   const categories = ref<UserCategoryData[]>([]);
   const foods = ref<UserFoodData[]>([]);
@@ -88,7 +91,7 @@ export function useFoodBuilder<
         data.subcategories.map(({ code }) => categoriesService.getData(props.localeId, code)),
       );
       foods.value = await Promise.all(
-        data.foods.map(({ code }) => foodsService.getData(props.localeId, code)),
+        filterFoods(data.foods).map(({ code }) => foodsService.getData(props.localeId, code)),
       );
     },
   };

@@ -1,7 +1,6 @@
 import type { CategoryContents, CategoryHeader, CategorySearch, UserCategoryData } from '@intake24/common/types/http';
 
-import { filterFoodsByLanguage } from '@intake24/survey/util/food-language';
-import { http, i18n } from '@intake24/ui';
+import { http } from '@intake24/ui';
 
 export default {
   getData: async (localeId: string, code: string): Promise<UserCategoryData> => {
@@ -14,7 +13,6 @@ export default {
         ? `locales/${localeId}/category-contents/${code}`
         : `locales/${localeId}/category-contents`,
     );
-    data.foods = filterFoodsByLanguage(data.foods, i18n.global.locale.value);
     return data;
   },
   header: async (localeId: string, code: string) => {

@@ -19,12 +19,13 @@ import type {
 } from '@intake24/common/surveys';
 import type { SurveyEntryResponse, SurveyUserInfoResponse, UserFoodData } from '@intake24/common/types/http';
 import type { Time } from '@intake24/common/util';
-import type { MealFoodIndex } from '@intake24/survey/util';
+import type { FoodLanguages, MealFoodIndex } from '@intake24/survey/util';
 
 import { addDays } from 'date-fns';
 import { isEqual } from 'lodash-es';
 import { defineStore } from 'pinia';
 import { v4 } from 'uuid';
+import { unref } from 'vue';
 
 import { sortMeals } from '@intake24/common/surveys';
 import { copy, isSessionAgeValid, isSessionFixedPeriodValid, toTime } from '@intake24/common/util';
@@ -191,6 +192,10 @@ export const useSurvey = defineStore('survey', {
     defaultSchemeMeals: state => state.parameters?.surveyScheme.meals,
     feedbackEnabled: state => !!state.parameters?.feedbackScheme,
     feedbackAvailable: state => !!state.user?.showFeedback,
+    foodLanguages: (state): FoodLanguages => ({
+      default: state.parameters?.locale.respondentLanguageId ?? 'en',
+      alternatives: state.parameters?.locale.alternativeFoodLanguages ?? [],
+    }),
     foodPrompts: state => state.parameters?.surveyScheme.prompts.meals.foods ?? [],
     hasMeals: state => !!state.data.meals.length,
     hasFinished: state => !!state.data.endTime,
@@ -328,7 +333,7 @@ export const useSurvey = defineStore('survey', {
         this.loadUserSession(userSession?.sessionData);
 
         // The recall may have been saved under another interface language
-        await this.switchFoodsLanguage(i18n.global.locale.value);
+        await this.switchFoodsLanguage(unref(i18n.global.locale));
       }
       finally {
         loading.removeItem('loadParameters');
@@ -880,7 +885,7 @@ export const useSurvey = defineStore('survey', {
         ...new Set(getRecordedFoods().map(({ data }) => data.code)),
       ];
       const translations = new Map(await Promise.all(codes.map(async code =>
-        [code, await foodsService.getTranslation(this.localeId, code, interfaceLanguage)] as const)));
+        [code, await foodsService.getTranslation(this.localeId, code, this.foodLanguages, interfaceLanguage)] as const)));
 
       // The respondent may have changed the foods while the translations were loading
       const foods = getRecordedFoods().filter(({ data }) => translations.get(data.code));

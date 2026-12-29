@@ -58,6 +58,8 @@ export const surveyEntryResponse = z.object({
     id: z.string(),
     code: z.string(),
     splitWords: z.string().array(),
+    respondentLanguageId: z.string(),
+    alternativeFoodLanguages: z.string().array(),
   }),
   surveyScheme: z.object({
     id: z.string(),

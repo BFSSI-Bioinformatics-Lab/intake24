@@ -1,9 +1,10 @@
 import type { FoodBuilder, FoodSearchResponse, UserFoodData } from '@intake24/common/types/http';
+import type { FoodLanguages } from '@intake24/survey/util/food-language';
 
 import { HttpStatusCode, isAxiosError } from 'axios';
 
-import { filterFoodsByLanguage, getTranslationCodes } from '@intake24/survey/util/food-language';
-import { http, i18n } from '@intake24/ui';
+import { getTranslationCodes } from '@intake24/survey/util/food-language';
+import { http } from '@intake24/ui';
 
 export type SearchOptions = {
   recipe?: boolean;
@@ -25,16 +26,11 @@ export default {
     const { data } = await http.get<FoodSearchResponse>(`surveys/${surveySlug}/search`, {
       params: { description, ...options },
     });
-    data.foods = filterFoodsByLanguage(data.foods, i18n.global.locale.value);
     return data;
   },
   getData,
-  // Returns undefined if the food is already the best match for the interface language.
-  getTranslation: async (localeId: string, code: string, interfaceLanguage: string): Promise<UserFoodData | undefined> => {
-    for (const translationCode of getTranslationCodes(code, interfaceLanguage)) {
-      if (translationCode === code)
-        return undefined;
-
+  getTranslation: async (localeId: string, code: string, languages: FoodLanguages, interfaceLanguage: string): Promise<UserFoodData | undefined> => {
+    for (const translationCode of getTranslationCodes(code, languages, interfaceLanguage)) {
       try {
         return await getData(localeId, translationCode);
       }

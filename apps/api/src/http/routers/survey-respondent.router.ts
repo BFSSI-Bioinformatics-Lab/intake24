@@ -46,7 +46,7 @@ export function surveyRespondent() {
     },
     parameters: async ({ params, req }) => {
       const { slug } = params;
-      const { imagesBaseUrl } = req.scope.cradle;
+      const { imagesBaseUrl, localeService } = req.scope.cradle;
 
       const survey = await Survey.findBySlug(slug, {
         include: [
@@ -71,7 +71,7 @@ export function surveyRespondent() {
           },
           {
             association: 'locale',
-            attributes: ['id', 'code'],
+            attributes: ['id', 'code', 'respondentLanguageId'],
           },
         ],
       });
@@ -167,6 +167,8 @@ export function surveyRespondent() {
             id: locale.id,
             code: locale.code,
             splitWords: words.flatMap(({ words }) => words.split(' ')),
+            respondentLanguageId: locale.respondentLanguageId,
+            alternativeFoodLanguages: await localeService.getAlternativeFoodLanguages(locale.code, locale.respondentLanguageId),
           },
           surveyScheme: {
             id: surveyScheme.id,

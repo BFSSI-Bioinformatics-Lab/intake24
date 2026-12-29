@@ -1,34 +1,42 @@
-// A food in another language has the code of its English counterpart plus a language suffix, e.g. SWP002 -> SWP002_fr.
-// Lower case only: some locales have unrelated codes such as AE_FR.
+// The language of a food is the suffix of its code. Without a suffix, it is the default language of the locale,
+// so with English as default, SWP002 and SWP002_en are both English and SWP002_fr is French.
+export type FoodLanguages = {
+  default: string;
+  alternatives: string[];
+};
+
 const languageSuffix = /_([a-z]{2})$/;
 
 function getBaseLanguage(language: string): string {
   return language.split('-')[0];
 }
 
-function getFoodLanguage(code: string): string | undefined {
-  return code.match(languageSuffix)?.[1];
+function getFoodLanguage(code: string, languages: FoodLanguages): string {
+  return code.match(languageSuffix)?.[1] ?? getBaseLanguage(languages.default);
 }
 
-export function filterFoodsByLanguage<T extends { code: string }>(foods: T[], interfaceLanguage: string): T[] {
-  const language = getBaseLanguage(interfaceLanguage);
-  const codes = new Set(foods.map(({ code }) => code));
-
-  return foods.filter(({ code }) => {
-    const foodLanguage = getFoodLanguage(code);
-
-    return foodLanguage
-      ? foodLanguage === language
-      : !codes.has(`${code}_${language}`);
-  });
+function hasFoodLanguage(languages: FoodLanguages, language: string): boolean {
+  return language === getBaseLanguage(languages.default) || languages.alternatives.includes(language);
 }
 
-// Codes under which the food may exist for the interface language, preferred first.
-export function getTranslationCodes(code: string, interfaceLanguage: string): string[] {
+export function filterFoodsByLanguage<T extends { code: string }>(foods: T[], languages: FoodLanguages, interfaceLanguage: string): T[] {
   const language = getBaseLanguage(interfaceLanguage);
-  const englishCode = code.replace(languageSuffix, '');
 
-  return language === 'en'
-    ? [englishCode]
-    : [`${englishCode}_${language}`, englishCode];
+  return hasFoodLanguage(languages, language)
+    ? foods.filter(({ code }) => getFoodLanguage(code, languages) === language)
+    : foods;
+}
+
+// Codes under which the food's counterpart in the interface language may exist, preferred first.
+export function getTranslationCodes(code: string, languages: FoodLanguages, interfaceLanguage: string): string[] {
+  const language = getBaseLanguage(interfaceLanguage);
+  if (!hasFoodLanguage(languages, language) || getFoodLanguage(code, languages) === language)
+    return [];
+
+  const baseCode = code.replace(languageSuffix, '');
+  const suffixedCode = `${baseCode}_${language}`;
+
+  return language === getBaseLanguage(languages.default)
+    ? [baseCode, suffixedCode]
+    : [suffixedCode];
 }
