@@ -269,7 +269,7 @@ const goTo = useGoTo();
 
 const { foodBuilderEnabled, translatePrompt, type } = usePromptUtils(props, { emit });
 const { i18n: { t, locale } } = useI18n();
-const { filterFoods } = useFoodLanguage();
+const { filterByLanguage } = useFoodLanguage();
 
 const searchTerm = ref(props.modelValue);
 const searchRef = ref<InstanceType<typeof VTextField>>();
@@ -449,7 +449,8 @@ async function browseCategory(categoryCode: string | undefined, makeHistoryEntry
 
     currentCategoryContents.value = {
       ...contents,
-      foods: filterFoods(contents.foods),
+      foods: filterByLanguage(contents.foods),
+      subcategories: filterByLanguage(contents.subcategories),
       header,
     };
   }
@@ -486,7 +487,8 @@ async function search() {
           return true;
         },
       );
-      searchResults.value.foods = filterFoods(searchResults.value.foods);
+      searchResults.value.foods = filterByLanguage(searchResults.value.foods);
+      searchResults.value.categories = filterByLanguage(searchResults.value.categories);
       searchCount.value++;
       sendGtmEvent({
         event: 'foodSearch',
@@ -559,10 +561,14 @@ function navigateBack() {
   }
 }
 
-onMounted(async () => {
+function fetchRootCategoryName() {
   if (props.rootCategory !== undefined) {
     categoriesService.header(props.localeId, props.rootCategory).then(header => rootCategoryName.value = header.name);
   }
+}
+
+onMounted(async () => {
+  fetchRootCategoryName();
 
   if (searchTerm.value) {
     await search();
@@ -598,15 +604,36 @@ watchDebounced(
   { debounce: 500, maxWait: 2000 },
 );
 
-// The foods on offer depend on the interface language
+// The foods and categories on offer depend on the interface language
 watch(locale, async () => {
   foodBuilders.reset();
 
   if (searchTerm.value)
     await search();
 
+  if (tab.value !== 'browse')
+    return;
+
+  if (retryCode.value && !filterByLanguage([
+    { code: retryCode.value },
+  ]).length) {
+    navigationHistory.value = [];
+    await browseCategory(props.rootCategory, false);
+    return;
+  }
+
+  await browseCategory(retryCode.value, false);
+});
+
+// An associated food question points to another category once its food is switched to the interface language
+watch(() => props.rootCategory, async () => {
+  fetchRootCategoryName();
+  navigationHistory.value = [];
+
   if (tab.value === 'browse')
-    await browseCategory(retryCode.value, false);
+    await browseCategory(props.rootCategory, false);
+  else
+    await search();
 });
 </script>
 

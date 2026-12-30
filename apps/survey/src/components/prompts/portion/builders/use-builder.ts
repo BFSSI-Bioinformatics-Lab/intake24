@@ -26,7 +26,7 @@ export function useFoodBuilder<
   P extends FoodBuilderPrompt,
   F extends FoodBuilderState,
 >(props: UsePromptProps<P, F>, { emit }: Pick<SetupContext<'update:modelValue'[]>, 'emit'>) {
-  const { filterFoods } = useFoodLanguage();
+  const { filterByLanguage } = useFoodLanguage();
 
   const state = ref(copy(props.modelValue)) as Ref<Pick<PromptStates, FoodBuilderPrompt>[P]>;
   const categories = ref<UserCategoryData[]>([]);
@@ -91,7 +91,7 @@ export function useFoodBuilder<
         data.subcategories.map(({ code }) => categoriesService.getData(props.localeId, code)),
       );
       foods.value = await Promise.all(
-        filterFoods(data.foods).map(({ code }) => foodsService.getData(props.localeId, code)),
+        filterByLanguage(data.foods).map(({ code }) => foodsService.getData(props.localeId, code)),
       );
     },
   };

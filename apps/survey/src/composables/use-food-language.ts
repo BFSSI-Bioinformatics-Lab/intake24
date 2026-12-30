@@ -6,9 +6,9 @@ export function useFoodLanguage() {
   const survey = useSurvey();
   const { i18n: { locale } } = useI18n();
 
-  function filterFoods<T extends { code: string }>(foods: T[]): T[] {
-    return filterFoodsByLanguage(foods, survey.foodLanguages, locale.value);
+  function filterByLanguage<T extends { code: string }>(items: T[]): T[] {
+    return filterFoodsByLanguage(items, survey.foodLanguages, locale.value);
   }
 
-  return { filterFoods };
+  return { filterByLanguage };
 }

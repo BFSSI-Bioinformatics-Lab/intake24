@@ -8,8 +8,9 @@ import FoodBrowser from './FoodBrowser.vue';
 
 enableAutoUnmount(afterEach);
 
-const { sendGtmEvent, search } = vi.hoisted(() => ({
+const { sendGtmEvent, search, contents } = vi.hoisted(() => ({
   sendGtmEvent: vi.fn(),
+  contents: vi.fn(),
   search: vi.fn(),
 }));
 let runSearchWatcher: () => Promise<void>;
@@ -23,7 +24,7 @@ vi.mock('@vueuse/core', () => ({
 
 vi.mock('@intake24/survey/composables', () => ({
   useFoodLanguage: () => ({
-    filterFoods: (foods: { code: string }[]) => filterFoodsByLanguage(foods, {
+    filterByLanguage: (foods: { code: string }[]) => filterFoodsByLanguage(foods, {
       default: 'en',
       alternatives: ['fr'],
     }, locale.value),
@@ -39,8 +40,8 @@ vi.mock('@intake24/survey/composables', () => ({
 
 vi.mock('@intake24/survey/services', () => ({
   categoriesService: {
-    contents: vi.fn().mockResolvedValue({ header: {}, foods: [], subcategories: [] }),
-    header: vi.fn(),
+    contents,
+    header: vi.fn().mockResolvedValue({ name: 'Root category' }),
   },
   foodsService: { search },
 }));
@@ -117,6 +118,7 @@ describe('food browser', () => {
     search.mockClear();
     sendGtmEvent.mockClear();
     search.mockResolvedValue({ foods: [], categories: [] });
+    contents.mockResolvedValue({ header: {}, foods: [], subcategories: [] });
   });
 
   afterEach(() => {
@@ -165,6 +167,96 @@ describe('food browser', () => {
     expect(foundCodes()).toEqual(['SWP001', 'SWP001_fr']);
 
     locale.value = 'en';
+  });
+
+  it('lists only the categories of the interface language in the search results', async () => {
+    search.mockImplementation(async () => ({
+      foods: [],
+      categories: [
+        { code: 'SWPT' },
+        { code: 'SWPT_fr' },
+      ],
+    }));
+    const wrapper = mountBrowser();
+    await wrapper.find('input').setValue('sweet');
+    await flushPromises();
+    await runSearchWatcher();
+    await flushPromises();
+    const foundCodes = () => wrapper.findAllComponents({ name: 'CategoryContentsView' })
+      .flatMap(view => view.props('contents').subcategories.map((category: { code: string }) => category.code));
+
+    expect(foundCodes()).toEqual(['SWPT']);
+
+    locale.value = 'fr';
+    await flushPromises();
+    expect(foundCodes()).toEqual(['SWPT_fr']);
+
+    locale.value = 'pt';
+    await flushPromises();
+    expect(foundCodes()).toEqual(['SWPT', 'SWPT_fr']);
+
+    locale.value = 'en';
+  });
+
+  describe('browsing', () => {
+    const categories = ['SWPT', 'SWPT_fr', 'BTTR', 'BTTR_fr'];
+
+    beforeEach(() => {
+      contents.mockImplementation(async (_localeId: string, code?: string) => ({
+        header: { code: code ?? '', name: code ?? 'Root' },
+        foods: [],
+        subcategories: code
+          ? []
+          : categories.map(code => ({ code, name: code })),
+      }));
+    });
+
+    afterEach(() => {
+      locale.value = 'en';
+    });
+
+    const getContents = (wrapper: ReturnType<typeof mountBrowser>) =>
+      wrapper.findComponent({ name: 'CategoryContentsView' }).props('contents');
+
+    async function openCategory(wrapper: ReturnType<typeof mountBrowser>, code: string) {
+      wrapper.findComponent({ name: 'CategoryContentsView' }).vm.$emit('categorySelected', { code, name: code });
+      await flushPromises();
+    }
+
+    it('returns to the root when the open category is not in the new interface language', async () => {
+      const wrapper = mountBrowser();
+      await flushPromises();
+      await openCategory(wrapper, 'SWPT');
+      expect(getContents(wrapper).header.code).toBe('SWPT');
+
+      locale.value = 'fr';
+      await flushPromises();
+
+      expect(getContents(wrapper).header.code).toBe('');
+      expect(getContents(wrapper).subcategories.map((category: { code: string }) => category.code)).toEqual(['SWPT_fr', 'BTTR_fr']);
+    });
+
+    it('stays in the open category when the new interface language shows all categories', async () => {
+      const wrapper = mountBrowser();
+      await flushPromises();
+      await openCategory(wrapper, 'SWPT');
+
+      locale.value = 'pt';
+      await flushPromises();
+
+      expect(getContents(wrapper).header.code).toBe('SWPT');
+    });
+
+    it('opens the new root category when it changes', async () => {
+      const wrapper = mountBrowser();
+      await wrapper.setProps({ rootCategory: 'BTTR' });
+      await flushPromises();
+      expect(getContents(wrapper).header.code).toBe('BTTR');
+
+      await wrapper.setProps({ rootCategory: 'BTTR_fr' });
+      await flushPromises();
+      expect(getContents(wrapper).header.code).toBe('BTTR_fr');
+    });
   });
 
   it('emits each scroll threshold with the prompt id without another search', async () => {

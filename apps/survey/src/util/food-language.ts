@@ -1,4 +1,4 @@
-// The language of a food is the suffix of its code. Without a suffix, it is the default language of the locale,
+// The language of a food or category is the suffix of its code. Without a suffix, it is the default language of the locale,
 // so with English as default, SWP002 and SWP002_en are both English and SWP002_fr is French.
 export type FoodLanguages = {
   default: string;
@@ -11,7 +11,7 @@ function getBaseLanguage(language: string): string {
   return language.split('-')[0];
 }
 
-function getFoodLanguage(code: string, languages: FoodLanguages): string {
+export function getFoodLanguage(code: string, languages: FoodLanguages): string {
   return code.match(languageSuffix)?.[1] ?? getBaseLanguage(languages.default);
 }
 

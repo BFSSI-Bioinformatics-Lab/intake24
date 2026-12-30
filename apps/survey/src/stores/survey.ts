@@ -39,6 +39,7 @@ import {
   getFoodByIndex,
   getFoodIndex,
   getFoodIndexRequired,
+  getFoodLanguage,
   getMealIndex,
   getMealIndexForSelection,
   getMealIndexRequired,
@@ -852,7 +853,15 @@ export const useSurvey = defineStore('survey', {
     // replace existing food while retaining custom prompt answers
     async swapFood(foodId: string, newFoodCode: string) {
       const existingFood = findFood(this.data.meals, foodId);
-      const newFoodData = await foodsService.getData(this.localeId, newFoodCode);
+      const translation = existingFood.type === 'encoded-food'
+        ? await foodsService.getTranslation(
+            this.localeId,
+            newFoodCode,
+            this.foodLanguages,
+            getFoodLanguage(existingFood.data.code, this.foodLanguages),
+          )
+        : undefined;
+      const newFoodData = translation ?? await foodsService.getData(this.localeId, newFoodCode);
       const newFood: EncodedFood = {
         id: foodId,
         type: 'encoded-food',
